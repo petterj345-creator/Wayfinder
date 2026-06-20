@@ -4,6 +4,7 @@ import com.wayfinder.command.WayfinderCommand;
 import com.wayfinder.guide.GuideManager;
 import com.wayfinder.npc.NpcMenuListener;
 import com.wayfinder.npc.WayfinderTrait;
+import com.wayfinder.path.RouteEditor;
 import com.wayfinder.waypoint.WaypointManager;
 import com.wayfinder.wand.WandListener;
 import com.wayfinder.wand.WandVisualizer;
@@ -16,11 +17,13 @@ public final class WayfinderPlugin extends JavaPlugin {
 
     private WaypointManager waypointManager;
     private GuideManager guideManager;
+    private RouteEditor routeEditor;
     private NamespacedKey wandKey;
 
     @Override
     public void onEnable() {
         this.wandKey = new NamespacedKey(this, "wayfinder_wand");
+        this.routeEditor = new RouteEditor();
 
         this.waypointManager = new WaypointManager(this);
         this.waypointManager.load();
@@ -63,6 +66,10 @@ public final class WayfinderPlugin extends JavaPlugin {
 
     public GuideManager guides() {
         return guideManager;
+    }
+
+    public RouteEditor editor() {
+        return routeEditor;
     }
 
     public NamespacedKey wandKey() {

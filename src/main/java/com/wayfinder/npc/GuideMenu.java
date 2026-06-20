@@ -25,6 +25,7 @@ public final class GuideMenu implements InventoryHolder {
     public static void open(WayfinderPlugin plugin, Player player, WayfinderTrait trait) {
         List<Waypoint> offered = new ArrayList<>();
         for (Waypoint wp : plugin.waypoints().all()) {
+            if (wp.destination() == null) continue;
             if (trait == null || trait.offers(wp.name())) offered.add(wp);
         }
         if (offered.isEmpty()) {
@@ -46,8 +47,8 @@ public final class GuideMenu implements InventoryHolder {
                     .decoration(TextDecoration.ITALIC, false));
 
             Component lore;
-            if (player.getWorld().equals(wp.location().getWorld())) {
-                int dist = (int) player.getLocation().distance(wp.location());
+            if (player.getWorld().equals(wp.world())) {
+                int dist = (int) player.getLocation().distance(wp.destination());
                 lore = Component.text("Click to be guided • " + dist + "m away", NamedTextColor.GRAY);
             } else {
                 lore = Component.text("Click to be guided", NamedTextColor.GRAY);

@@ -1,6 +1,7 @@
 package com.wayfinder.guide;
 
 import com.wayfinder.WayfinderPlugin;
+import com.wayfinder.path.PathMath;
 import com.wayfinder.waypoint.Waypoint;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -11,20 +12,23 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Tracks who is being guided where, and draws a breadcrumb trail toward the target each tick. */
+/** Tracks who is being guided where, and draws a bright trail along the route's nodes each tick. */
 public final class GuideManager {
 
     private static final double ARRIVE_DISTANCE = 3.0;
-    private static final double TRAIL_LENGTH = 16.0;
+    private static final double STEP = 0.5;        // particle spacing along the path
+    private static final double AHEAD = 32.0;      // how far ahead of the player to draw
 
     private final WayfinderPlugin plugin;
     private final Map<UUID, Waypoint> active = new ConcurrentHashMap<>();
     private final Particle.DustOptions trailDust =
-            new Particle.DustOptions(Color.fromRGB(0, 200, 255), 1.0f);
+            new Particle.DustOptions(Color.fromRGB(0, 255, 170), 2.0f);
     private BukkitTask task;
 
     public GuideManager(WayfinderPlugin plugin) {
@@ -60,16 +64,19 @@ public final class GuideManager {
             }
 
             Waypoint wp = entry.getValue();
-            Location target = wp.location();
+            Location dest = wp.destination();
+            if (dest == null) {
+                active.remove(entry.getKey());
+                continue;
+            }
 
-            if (!player.getWorld().equals(target.getWorld())) {
+            if (!player.getWorld().equals(dest.getWorld())) {
                 player.sendActionBar(Component.text(wp.name() + " is in another world",
                         NamedTextColor.GRAY));
                 continue;
             }
 
-            double dist = player.getLocation().distance(target);
-            if (dist <= ARRIVE_DISTANCE) {
+            if (player.getLocation().distance(dest) <= ARRIVE_DISTANCE) {
                 player.sendActionBar(Component.text("You've arrived at " + wp.name() + "!",
                         NamedTextColor.GREEN));
                 player.sendMessage(Component.text("You've arrived at ", NamedTextColor.GREEN)
@@ -79,26 +86,39 @@ public final class GuideManager {
                 continue;
             }
 
-            drawTrail(player, target);
-            player.sendActionBar(Component.text("→ " + wp.name() + " • " + (int) dist + "m",
+            int remaining = (int) drawTrail(player, wp.nodes());
+            player.sendActionBar(Component.text("➤ " + wp.name() + " • " + remaining + "m",
                     NamedTextColor.AQUA));
         }
     }
 
-    private void drawTrail(Player player, Location target) {
-        Location start = player.getLocation();
-        Vector flat = target.toVector().subtract(start.toVector());
-        flat.setY(0);
-        double horizontal = flat.length();
-        if (horizontal < 0.1) return;
-        flat.normalize();
-
-        double max = Math.min(horizontal, TRAIL_LENGTH);
-        for (double d = 1.0; d <= max; d += 1.5) {
-            double x = start.getX() + flat.getX() * d;
-            double z = start.getZ() + flat.getZ() * d;
-            int y = player.getWorld().getHighestBlockYAt((int) Math.floor(x), (int) Math.floor(z));
-            player.spawnParticle(Particle.DUST, x, y + 1.2, z, 1, trailDust);
+    /** Draws the trail from the player's nearest point on the route forward; returns metres remaining. */
+    private double drawTrail(Player player, List<Location> nodes) {
+        List<Location> path = nodes;
+        if (nodes.size() == 1) {
+            // Single-node route: fall back to a straight line from the player.
+            path = new ArrayList<>();
+            path.add(player.getLocation());
+            path.add(nodes.get(0));
         }
+
+        List<Vector> pts = PathMath.sample(path, STEP);
+        if (pts.isEmpty()) return 0;
+
+        int near = PathMath.nearestIndex(pts, player.getLocation().toVector());
+        int maxAhead = (int) (AHEAD / STEP);
+        int end = Math.min(pts.size(), near + maxAhead);
+
+        for (int i = near; i < end; i++) {
+            Vector v = pts.get(i);
+            // Two stacked dust points make a thicker, more visible ribbon.
+            player.spawnParticle(Particle.DUST, v.getX(), v.getY() + 0.3, v.getZ(), 1, trailDust);
+            player.spawnParticle(Particle.DUST, v.getX(), v.getY() + 0.9, v.getZ(), 1, trailDust);
+            if ((i - near) % 8 == 0) {
+                player.spawnParticle(Particle.END_ROD, v.getX(), v.getY() + 0.6, v.getZ(),
+                        1, 0, 0, 0, 0);
+            }
+        }
+        return (pts.size() - 1 - near) * STEP;
     }
 }

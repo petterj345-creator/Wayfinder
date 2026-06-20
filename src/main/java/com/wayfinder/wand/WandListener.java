@@ -1,11 +1,8 @@
 package com.wayfinder.wand;
 
 import com.wayfinder.WayfinderPlugin;
-import com.wayfinder.waypoint.Waypoint;
-import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -15,15 +12,14 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-
-/** Handles wand clicks: right-click sets a waypoint (named via chat), left-click removes the nearest. */
+/**
+ * Wand clicks while building a route:
+ *   right-click = append a node, left-click = undo the last node.
+ * Start a route with /wayfinder new &lt;name&gt; (or /wayfinder edit &lt;name&gt;).
+ */
 public final class WandListener implements Listener {
 
     private final WayfinderPlugin plugin;
-    private final Map<UUID, Location> pending = new ConcurrentHashMap<>();
 
     public WandListener(WayfinderPlugin plugin) {
         this.plugin = plugin;
@@ -37,65 +33,35 @@ public final class WandListener implements Listener {
         event.setCancelled(true);
 
         Player player = event.getPlayer();
-        if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
-            Location loc = block.getLocation().add(0.5, 1.0, 0.5);
-            loc.setYaw(player.getLocation().getYaw());
-            pending.put(player.getUniqueId(), loc);
-            player.sendMessage(Component.text("Type a name for this waypoint in chat (or 'cancel').",
-                    NamedTextColor.YELLOW));
-        } else if (event.getAction() == Action.LEFT_CLICK_BLOCK) {
-            removeNearest(player, block.getLocation());
-        }
-    }
-
-    private void removeNearest(Player player, Location at) {
-        Waypoint nearest = null;
-        double best = Double.MAX_VALUE;
-        for (Waypoint wp : plugin.waypoints().all()) {
-            if (!wp.location().getWorld().equals(at.getWorld())) continue;
-            double d = wp.location().distanceSquared(at);
-            if (d < best) {
-                best = d;
-                nearest = wp;
-            }
-        }
-        if (nearest != null && best <= 9.0) { // within 3 blocks
-            plugin.waypoints().remove(nearest.name());
-            player.sendMessage(Component.text("Removed waypoint '" + nearest.name() + "'.",
-                    NamedTextColor.RED));
-        } else {
-            player.sendMessage(Component.text("No waypoint within 3 blocks to remove.",
-                    NamedTextColor.GRAY));
-        }
-    }
-
-    @EventHandler
-    public void onChat(AsyncChatEvent event) {
-        Player player = event.getPlayer();
-        Location loc = pending.remove(player.getUniqueId());
-        if (loc == null) return;
-        event.setCancelled(true);
-
-        String name = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
-        if (name.isEmpty() || name.equalsIgnoreCase("cancel")) {
-            player.sendMessage(Component.text("Waypoint creation cancelled.", NamedTextColor.GRAY));
+        String route = plugin.editor().current(player.getUniqueId());
+        if (route == null) {
+            player.sendMessage(Component.text("Start a route first: ", NamedTextColor.YELLOW)
+                    .append(Component.text("/wayfinder new <name>", NamedTextColor.GOLD)));
             return;
         }
 
-        // Mutating waypoints + messaging must run on the main thread.
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (plugin.waypoints().exists(name)) {
-                player.sendMessage(Component.text("A waypoint named '" + name + "' already exists.",
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            Location loc = block.getLocation().add(0.5, 1.0, 0.5);
+            loc.setYaw(player.getLocation().getYaw());
+            int count = plugin.waypoints().addNode(route, loc);
+            player.sendMessage(Component.text("Added node #" + count + " to '" + route
+                    + "'. Right-click for more, ", NamedTextColor.GREEN)
+                    .append(Component.text("/wayfinder done", NamedTextColor.GOLD))
+                    .append(Component.text(" to finish.", NamedTextColor.GREEN)));
+        } else if (event.getAction() == Action.LEFT_CLICK_BLOCK) {
+            int count = plugin.waypoints().removeLastNode(route);
+            if (count < 0) {
+                player.sendMessage(Component.text("'" + route + "' has no nodes to undo.",
+                        NamedTextColor.GRAY));
+            } else {
+                player.sendMessage(Component.text("Removed last node (" + count + " left).",
                         NamedTextColor.RED));
-                return;
             }
-            plugin.waypoints().add(name, loc);
-            player.sendMessage(Component.text("Waypoint '" + name + "' created!", NamedTextColor.GREEN));
-        });
+        }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        pending.remove(event.getPlayer().getUniqueId());
+        plugin.editor().stop(event.getPlayer().getUniqueId());
     }
 }

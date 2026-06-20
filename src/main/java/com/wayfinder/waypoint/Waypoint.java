@@ -1,23 +1,48 @@
 package com.wayfinder.waypoint;
 
 import org.bukkit.Location;
+import org.bukkit.World;
 
-/** A named, global location players can be guided to. */
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * A named route: an ordered list of node locations that form a road.
+ * The LAST node is the destination players are guided to.
+ */
 public final class Waypoint {
 
     private final String name;
-    private final Location location;
+    private final List<Location> nodes;
 
-    public Waypoint(String name, Location location) {
+    public Waypoint(String name, List<Location> nodes) {
         this.name = name;
-        this.location = location.clone();
+        this.nodes = new ArrayList<>(nodes.size());
+        for (Location l : nodes) this.nodes.add(l.clone());
     }
 
     public String name() {
         return name;
     }
 
-    public Location location() {
-        return location.clone();
+    /** Defensive copy of the ordered node list. */
+    public List<Location> nodes() {
+        List<Location> out = new ArrayList<>(nodes.size());
+        for (Location l : nodes) out.add(l.clone());
+        return Collections.unmodifiableList(out);
+    }
+
+    public int nodeCount() {
+        return nodes.size();
+    }
+
+    /** The final node — where the player ends up. Null if the route is empty. */
+    public Location destination() {
+        return nodes.isEmpty() ? null : nodes.get(nodes.size() - 1).clone();
+    }
+
+    public World world() {
+        return nodes.isEmpty() ? null : nodes.get(0).getWorld();
     }
 }

@@ -21,16 +21,20 @@ Output jar: `target/Wayfinder-1.0.0.jar` → drop into the server `plugins/` fol
 
 ## How to use
 
-### 1. Create waypoints (admin)
-- `/wayfinder` — get the **Wayfinder Wand** (a blaze rod).
-- **Right-click** a block with the wand → type a name in chat (e.g. `bank`). Waypoint saved.
-- **Left-click** a block → removes the nearest waypoint (within 3 blocks).
-- While holding the wand, all nearby waypoints show a blue particle beam.
+### 1. Build a route (admin)
+A route is an ordered chain of nodes that follow the actual road. The **last node is the
+destination**. The guide trail follows your nodes, so route around walls and it won't clip.
+- `/wayfinder new bank` — start a route called `bank` (also gives you the wand).
+- **Right-click** along the road with the wand → drops a node each click (1 → 2 → 3 …).
+- **Left-click** → undo the last node.
+- `/wayfinder done` — finish. (`/wayfinder edit bank` to add more nodes later.)
+- While holding the wand you see every nearby route: a yellow line, aqua node beams, and a
+  taller green beam at the destination — all visible only to you.
 
-### 2. Manage waypoints
-- `/wayfinder list` — list all waypoints.
-- `/wayfinder remove <name>` — delete a waypoint.
-- `/wayfinder tp <name>` — teleport to a waypoint.
+### 2. Manage routes
+- `/wayfinder list` — list routes (node count + destination).
+- `/wayfinder remove <name>` — delete a route.
+- `/wayfinder tp <name>` — teleport to a route's destination.
 - `/wayfinder reload` — reload `waypoints.yml` from disk.
 
 ### 3. Set up a guide NPC
@@ -48,7 +52,7 @@ Waypoints are stored in `plugins/Wayfinder/waypoints.yml` (global, shared by all
 
 ## Notes / future ideas
 
-- The trail uses straight-line projection onto ground height (great for open spawns).
-  Routing around walls would need A* pathfinding — a later upgrade.
-- `WayfinderTrait` already supports restricting an NPC to a subset of waypoints
+- The trail follows the nodes you place, so it goes around walls/corners — place nodes along
+  the road surface and the height comes from the nodes (no straight-line wall clipping).
+- `WayfinderTrait` already supports restricting an NPC to a subset of routes
   (`offers()` / `add()` / `remove()`); add commands to expose it when you want per-NPC menus.

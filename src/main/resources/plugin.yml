@@ -1,0 +1,16 @@
+name: Wayfinder
+version: ${project.version}
+main: com.wayfinder.WayfinderPlugin
+api-version: '1.21'
+author: Mikkel
+description: Waypoint wand and Citizens NPC guide trait.
+depend: [Citizens]
+commands:
+  wayfinder:
+    description: Wayfinder waypoint and NPC guide tools
+    usage: /wayfinder [wand|list|remove|tp|stop|reload]
+    permission: wayfinder.use
+permissions:
+  wayfinder.use:
+    description: Access Wayfinder admin tools (wand, waypoint management)
+    default: op
